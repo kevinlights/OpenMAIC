@@ -174,7 +174,12 @@ export function ImageSettings({ selectedProviderId }: ImageSettingsProps) {
             variant="outline"
             size="sm"
             onClick={handleTest}
-            disabled={testLoading || (!currentConfig?.apiKey && !isServerConfigured)}
+            disabled={
+              testLoading ||
+              (!currentConfig?.apiKey &&
+                !isServerConfigured &&
+                selectedProviderId !== 'draw-things')
+            }
             className="gap-1.5"
           >
             {testLoading ? (

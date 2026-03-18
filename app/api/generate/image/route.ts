@@ -47,6 +47,27 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // For draw-things (local provider), skip API key requirement
+    if (providerId === 'draw-things') {
+      const baseUrl = clientBaseUrl?.trim() || 'http://127.0.0.1:7860';
+      
+      if (baseUrl && process.env.NODE_ENV === 'production') {
+        const ssrfError = validateUrlForSSRF(baseUrl);
+        if (ssrfError) {
+          return apiError('INVALID_URL', 403, ssrfError);
+        }
+      }
+      
+      log.info(
+        `Generating image with Draw Things: baseUrl=${baseUrl}, ` +
+          `prompt="${body.prompt.slice(0, 80)}..."`,
+      );
+      
+      const result = await generateImage({ providerId, apiKey: '', baseUrl, model: clientModel }, body);
+      return apiSuccess({ result });
+    }
+    
+    // For other providers, require API key
     const apiKey = clientBaseUrl
       ? clientApiKey || ''
       : resolveImageApiKey(providerId, clientApiKey);

@@ -140,12 +140,14 @@ const IMAGE_PROVIDER_NAMES: Record<ImageProviderId, string> = {
   seedream: 'providerSeedream',
   'qwen-image': 'providerQwenImage',
   'nano-banana': 'providerNanoBanana',
+  'draw-things': 'providerDrawThings',
 };
 
 const IMAGE_PROVIDER_ICONS: Record<ImageProviderId, string> = {
   seedream: '/logos/doubao.svg',
   'qwen-image': '/logos/bailian.svg',
   'nano-banana': '/logos/gemini.svg',
+  'draw-things': '/logos/stable-diffusion.svg', // 或使用默认图标
 };
 
 const VIDEO_PROVIDER_NAMES: Record<VideoProviderId, string> = {

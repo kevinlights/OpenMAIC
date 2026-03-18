@@ -12,8 +12,17 @@ import type {
 import { generateWithSeedream, testSeedreamConnectivity } from './adapters/seedream-adapter';
 import { generateWithQwenImage, testQwenImageConnectivity } from './adapters/qwen-image-adapter';
 import { generateWithNanoBanana, testNanoBananaConnectivity } from './adapters/nano-banana-adapter';
+import { generateWithDrawThings, testDrawThingsConnectivity } from './adapters/draw-things-adapter';
 
 export const IMAGE_PROVIDERS: Record<ImageProviderId, ImageProviderConfig> = {
+  'draw-things': {
+    id: 'draw-things',
+    name: 'Draw Things (本地)',
+    requiresApiKey: false,
+    defaultBaseUrl: 'http://127.0.0.1:7886',
+    models: [], // 动态加载
+    supportedAspectRatios: ['16:9', '4:3', '1:1', '9:16'],
+  },
   seedream: {
     id: 'seedream',
     name: 'Seedream',
@@ -72,6 +81,8 @@ export async function testImageConnectivity(
   config: ImageGenerationConfig,
 ): Promise<{ success: boolean; message: string }> {
   switch (config.providerId) {
+    case 'draw-things':
+      return testDrawThingsConnectivity(config);
     case 'seedream':
       return testSeedreamConnectivity(config);
     case 'qwen-image':
@@ -91,6 +102,8 @@ export async function generateImage(
   options: ImageGenerationOptions,
 ): Promise<ImageGenerationResult> {
   switch (config.providerId) {
+    case 'draw-things':
+      return generateWithDrawThings(config, options);
     case 'seedream':
       return generateWithSeedream(config, options);
     case 'qwen-image':
