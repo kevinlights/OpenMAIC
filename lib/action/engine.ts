@@ -97,26 +97,37 @@ export class ActionEngine {
 
       // Synchronous
       case 'speech':
+        log.info('[Action] Executing speech action');
         return this.executeSpeech(action);
       case 'wb_open':
+        log.info('[Action] Executing wb_open');
         return this.executeWbOpen();
       case 'wb_draw_text':
+        log.info('[Action] Executing wb_draw_text');
         return this.executeWbDrawText(action);
       case 'wb_draw_shape':
+        log.info('[Action] Executing wb_draw_shape');
         return this.executeWbDrawShape(action);
       case 'wb_draw_chart':
+        log.info('[Action] Executing wb_draw_chart');
         return this.executeWbDrawChart(action);
       case 'wb_draw_latex':
+        log.info('[Action] Executing wb_draw_latex');
         return this.executeWbDrawLatex(action);
       case 'wb_draw_table':
+        log.info('[Action] Executing wb_draw_table');
         return this.executeWbDrawTable(action);
       case 'wb_draw_line':
+        log.info('[Action] Executing wb_draw_line');
         return this.executeWbDrawLine(action as WbDrawLineAction);
       case 'wb_clear':
+        log.info('[Action] Executing wb_clear');
         return this.executeWbClear();
       case 'wb_delete':
+        log.info('[Action] Executing wb_delete');
         return this.executeWbDelete(action as WbDeleteAction);
       case 'wb_close':
+        log.info('[Action] Executing wb_close');
         return this.executeWbClose();
       case 'discussion':
         // Discussion lifecycle is managed externally via engine callbacks
@@ -282,13 +293,27 @@ export class ActionEngine {
 
   private async executeWbDrawText(action: WbDrawTextAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for text drawing');
+      return;
+    }
 
     const fontSize = action.fontSize ?? 18;
     let htmlContent = action.content;
     if (!htmlContent.startsWith('<')) {
       htmlContent = `<p style="font-size: ${fontSize}px;">${htmlContent}</p>`;
     }
+
+    log.info('[Whiteboard] Drawing TEXT:', {
+      elementId: action.elementId,
+      position: { x: action.x, y: action.y },
+      size: { width: action.width ?? 400, height: action.height ?? 100 },
+      fontSize,
+      color: action.color ?? '#333333',
+      content: action.content.substring(0, 50) + (action.content.length > 50 ? '...' : ''),
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     this.stageAPI.whiteboard.addElement(
       {
@@ -307,13 +332,28 @@ export class ActionEngine {
       wb.data.id,
     );
 
+    log.info('[Whiteboard] TEXT element added successfully');
+
     // Wait for element fade-in animation
     await delay(800);
   }
 
   private async executeWbDrawShape(action: WbDrawShapeAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for shape drawing');
+      return;
+    }
+
+    log.info('[Whiteboard] Drawing SHAPE:', {
+      elementId: action.elementId,
+      shape: action.shape,
+      position: { x: action.x, y: action.y },
+      size: { width: action.width, height: action.height },
+      fillColor: action.fillColor ?? '#5b9bd5',
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     this.stageAPI.whiteboard.addElement(
       {
@@ -333,13 +373,28 @@ export class ActionEngine {
       wb.data.id,
     );
 
+    log.info('[Whiteboard] SHAPE element added successfully');
+
     // Wait for element fade-in animation
     await delay(800);
   }
 
   private async executeWbDrawChart(action: WbDrawChartAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for chart drawing');
+      return;
+    }
+
+    log.info('[Whiteboard] Drawing CHART:', {
+      elementId: action.elementId,
+      chartType: action.chartType,
+      position: { x: action.x, y: action.y },
+      size: { width: action.width, height: action.height },
+      dataPoints: action.data?.length || 0,
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     this.stageAPI.whiteboard.addElement(
       {
@@ -358,12 +413,26 @@ export class ActionEngine {
       wb.data.id,
     );
 
+    log.info('[Whiteboard] CHART element added successfully');
+
     await delay(800);
   }
 
   private async executeWbDrawLatex(action: WbDrawLatexAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for latex drawing');
+      return;
+    }
+
+    log.info('[Whiteboard] Drawing LATEX:', {
+      elementId: action.elementId,
+      position: { x: action.x, y: action.y },
+      size: { width: action.width ?? 400, height: action.height ?? 80 },
+      latex: action.latex.substring(0, 50) + (action.latex.length > 50 ? '...' : ''),
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     try {
       const html = katex.renderToString(action.latex, {
@@ -389,8 +458,10 @@ export class ActionEngine {
         } as any,
         wb.data.id,
       );
+
+      log.info('[Whiteboard] LATEX element added successfully');
     } catch (err) {
-      log.warn(`Failed to render latex "${action.latex}":`, err);
+      log.warn(`[Whiteboard] Failed to render latex "${action.latex}":`, err);
       return;
     }
 
@@ -399,11 +470,26 @@ export class ActionEngine {
 
   private async executeWbDrawTable(action: WbDrawTableAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for table drawing');
+      return;
+    }
 
     const rows = action.data.length;
     const cols = rows > 0 ? action.data[0].length : 0;
-    if (rows === 0 || cols === 0) return;
+    if (rows === 0 || cols === 0) {
+      log.warn('[Whiteboard] Invalid table dimensions:', { rows, cols });
+      return;
+    }
+
+    log.info('[Whiteboard] Drawing TABLE:', {
+      elementId: action.elementId,
+      position: { x: action.x, y: action.y },
+      size: { width: action.width, height: action.height },
+      dimensions: { rows, cols },
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     // Build colWidths: equal distribution
     const colWidths = Array(cols).fill(1 / cols);
@@ -450,12 +536,17 @@ export class ActionEngine {
       wb.data.id,
     );
 
+    log.info('[Whiteboard] TABLE element added successfully');
+
     await delay(800);
   }
 
   private async executeWbDrawLine(action: WbDrawLineAction): Promise<void> {
     const wb = this.stageAPI.whiteboard.get();
-    if (!wb.success || !wb.data) return;
+    if (!wb.success || !wb.data) {
+      log.warn('[Whiteboard] Failed to get whiteboard for line drawing');
+      return;
+    }
 
     // Calculate bounding box — left/top is the minimum of start/end coordinates
     const left = Math.min(action.startX, action.endX);
@@ -464,6 +555,19 @@ export class ActionEngine {
     // Convert absolute coordinates to relative coordinates (relative to left/top)
     const start: [number, number] = [action.startX - left, action.startY - top];
     const end: [number, number] = [action.endX - left, action.endY - top];
+
+    log.info('[Whiteboard] Drawing LINE:', {
+      elementId: action.elementId,
+      start: { x: action.startX, y: action.startY },
+      end: { x: action.endX, y: action.endY },
+      boundingBox: { left, top, width: action.width ?? 2 },
+      relativeStart: start,
+      relativeEnd: end,
+      color: action.color ?? '#333333',
+      style: action.style ?? 'solid',
+      whiteboardId: wb.data.id,
+      existingElements: wb.data.elements?.length || 0,
+    });
 
     this.stageAPI.whiteboard.addElement(
       {
@@ -481,6 +585,8 @@ export class ActionEngine {
       } as any,
       wb.data.id,
     );
+
+    log.info('[Whiteboard] LINE element added successfully');
 
     // Wait for element fade-in animation
     await delay(800);
