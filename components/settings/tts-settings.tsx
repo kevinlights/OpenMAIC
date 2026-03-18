@@ -67,25 +67,70 @@ export function TTSSettings({ selectedProviderId }: TTSSettingsProps) {
         if (!('speechSynthesis' in window)) {
           setTestStatus('error');
           setTestMessage(t('settings.browserTTSNotSupported'));
+          setTestingTTS(false);
           return;
         }
 
+        // Cancel any ongoing speech first
+        window.speechSynthesis.cancel();
+
+        // Wait a bit for voices to load if needed
+        let voices = window.speechSynthesis.getVoices();
+        if (voices.length === 0) {
+          await new Promise<void>((resolve) => {
+            window.speechSynthesis.onvoiceschanged = () => {
+              voices = window.speechSynthesis.getVoices();
+              resolve();
+            };
+            // Timeout fallback
+            setTimeout(resolve, 100);
+          });
+        }
+
+        log.info('Available voices:', voices);
+
         const utterance = new SpeechSynthesisUtterance(testText);
         utterance.rate = ttsSpeed;
-        const voices = window.speechSynthesis.getVoices();
+        utterance.volume = 1.0; // Ensure volume is max
+        utterance.pitch = 1.0;
+
+        // Try to select a voice
         const selectedVoice = voices.find(
-          (v) => v.name === effectiveVoice || v.lang === effectiveVoice,
+          (v) => v.name === effectiveVoice || v.lang === effectiveVoice || v.lang.startsWith('zh'),
         );
-        if (selectedVoice) utterance.voice = selectedVoice;
+        if (selectedVoice) {
+          log.info('Selected voice:', selectedVoice);
+          utterance.voice = selectedVoice;
+        } else if (voices.length > 0) {
+          log.info('Using default voice:', voices[0]);
+          utterance.voice = voices[0];
+        }
 
-        await new Promise<void>((resolve, reject) => {
-          utterance.onend = () => resolve();
-          utterance.onerror = (event) => reject(new Error(event.error));
-          window.speechSynthesis.speak(utterance);
-        });
+        // Set up event handlers with better error handling
+        utterance.onstart = () => {
+          log.info('TTS started');
+        };
 
-        setTestStatus('success');
-        setTestMessage(t('settings.ttsTestSuccess'));
+        utterance.onend = () => {
+          log.info('TTS ended');
+          setTestStatus('success');
+          setTestMessage(t('settings.ttsTestSuccess'));
+          setTestingTTS(false);
+        };
+
+        utterance.onerror = (event) => {
+          log.error('TTS error:', event);
+          setTestStatus('error');
+          setTestMessage(
+            `${t('settings.ttsTestFailed')}: ${event.error || 'Unknown error'}`,
+          );
+          setTestingTTS(false);
+        };
+
+        log.info('Speaking text:', testText);
+        window.speechSynthesis.speak(utterance);
+
+        // Don't await - let it play asynchronously
         return;
       }
 

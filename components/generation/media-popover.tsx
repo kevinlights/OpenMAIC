@@ -188,6 +188,61 @@ export function MediaPopover({ onSettingsOpen }: MediaPopoverProps) {
       setPreviewing(false);
       return;
     }
+
+    // Handle browser-native TTS client-side
+    if (ttsProviderId === 'browser-native-tts') {
+      setPreviewing(true);
+      try {
+        if (typeof window === 'undefined' || !window.speechSynthesis) {
+          throw new Error('Web Speech API not supported');
+        }
+
+        // Wait for voices to load
+        let voices = window.speechSynthesis.getVoices();
+        if (voices.length === 0) {
+          await new Promise<void>((resolve) => {
+            window.speechSynthesis!.onvoiceschanged = () => {
+              voices = window.speechSynthesis!.getVoices();
+              resolve();
+            };
+            setTimeout(resolve, 100);
+          });
+        }
+
+        const utterance = new SpeechSynthesisUtterance('你好，欢迎来到 AI 课堂！让我们一起学习吧。');
+        utterance.volume = 1.0;
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+
+        // Select voice
+        const selectedVoice = voices.find((v) => v.voiceURI === ttsVoice || v.lang.startsWith('zh'));
+        if (selectedVoice) {
+          utterance.voice = selectedVoice;
+        } else if (voices.length > 0) {
+          utterance.voice = voices[0];
+        }
+
+        utterance.onend = () => {
+          setPreviewing(false);
+          audioRef.current = null;
+        };
+
+        utterance.onerror = () => {
+          setPreviewing(false);
+          audioRef.current = null;
+        };
+
+        audioRef.current = { pause: () => window.speechSynthesis.cancel() } as HTMLAudioElement;
+        window.speechSynthesis.speak(utterance);
+      } catch (error) {
+        console.error('[MediaPopover] TTS preview failed:', error);
+        setPreviewing(false);
+        audioRef.current = null;
+      }
+      return;
+    }
+
+    // Server-side TTS providers
     setPreviewing(true);
     try {
       const providerConfig = ttsProvidersConfig[ttsProviderId];
@@ -195,7 +250,7 @@ export function MediaPopover({ onSettingsOpen }: MediaPopoverProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: '你好，欢迎来到AI课堂！让我们一起学习吧。',
+          text: '你好，欢迎来到 AI 课堂！让我们一起学习吧。',
           audioId: 'preview',
           ttsProviderId,
           ttsVoice,
@@ -218,8 +273,10 @@ export function MediaPopover({ onSettingsOpen }: MediaPopoverProps) {
         };
         await audio.play();
       }
-    } catch {
+    } catch (error) {
+      console.error('[MediaPopover] TTS preview failed:', error);
       setPreviewing(false);
+      audioRef.current = null;
     }
   }, [ttsProviderId, ttsVoice, ttsProvidersConfig, previewing]);
 

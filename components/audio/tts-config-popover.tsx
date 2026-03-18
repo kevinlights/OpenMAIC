@@ -53,13 +53,117 @@ export function TtsConfigPopover() {
     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer select-none whitespace-nowrap border';
 
   const handlePreview = useCallback(async () => {
+    console.log('[TTS Preview] handlePreview called', { ttsProviderId, ttsVoice, previewing });
+    
     if (previewing) {
-      audioRef.current?.pause();
-      audioRef.current = null;
+      // Stop current playback
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      // Cancel browser TTS if it's speaking
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        console.log('[TTS Preview] Stopping current playback');
+        window.speechSynthesis.cancel();
+      }
       setPreviewing(false);
       return;
     }
 
+    // Handle browser-native TTS client-side
+    if (ttsProviderId === 'browser-native-tts') {
+      console.log('[TTS Preview] Using browser-native TTS');
+      setPreviewing(true);
+      try {
+        if (typeof window === 'undefined') {
+          console.error('[TTS Preview] window is undefined');
+          throw new Error('Window is undefined');
+        }
+        
+        if (!window.speechSynthesis) {
+          console.error('[TTS Preview] speechSynthesis not available');
+          throw new Error('Web Speech API not supported');
+        }
+
+        console.log('[TTS Preview] Web Speech API available');
+
+        // Wait for voices to load
+        let voices = window.speechSynthesis.getVoices();
+        console.log('[TTS Preview] Initial voices count:', voices.length);
+        
+        if (voices.length === 0) {
+          console.log('[TTS Preview] Waiting for voices to load...');
+          await new Promise<void>((resolve) => {
+            window.speechSynthesis!.onvoiceschanged = () => {
+              voices = window.speechSynthesis!.getVoices();
+              console.log('[TTS Preview] Voices loaded:', voices.length);
+              resolve();
+            };
+            setTimeout(() => {
+              console.log('[TTS Preview] Voice loading timeout');
+              resolve();
+            }, 500);
+          });
+        }
+
+        const testText = '你好，欢迎来到 AI 课堂！让我们一起学习吧。';
+        const utterance = new SpeechSynthesisUtterance(testText);
+        utterance.volume = 1.0;
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+
+        console.log('[TTS Preview] Created utterance');
+
+        // Select voice
+        console.log('[TTS Preview] Looking for voice:', ttsVoice);
+        const selectedVoice = voices.find((v) => {
+          const matches = v.voiceURI === ttsVoice || v.lang.startsWith('zh');
+          if (matches) {
+            console.log('[TTS Preview] Found matching voice:', v.name, v.voiceURI, v.lang);
+          }
+          return matches;
+        });
+        
+        if (selectedVoice) {
+          utterance.voice = selectedVoice;
+          console.log('[TTS Preview] Using selected voice:', selectedVoice.name);
+        } else if (voices.length > 0) {
+          utterance.voice = voices[0];
+          console.log('[TTS Preview] Using first available voice:', voices[0].name);
+        } else {
+          console.warn('[TTS Preview] No voices available, using default');
+        }
+
+        utterance.onstart = () => {
+          console.log('[TTS Preview] ⯀ Started speaking');
+        };
+
+        utterance.onend = () => {
+          console.log('[TTS Preview] ⏹ Finished speaking');
+          setPreviewing(false);
+          audioRef.current = null;
+        };
+
+        utterance.onerror = (event) => {
+          console.error('[TTS Preview] ❌ Error:', event.error, event);
+          setPreviewing(false);
+          audioRef.current = null;
+        };
+
+        audioRef.current = { pause: () => window.speechSynthesis.cancel() } as HTMLAudioElement;
+        console.log('[TTS Preview] ▶️ Calling speechSynthesis.speak()');
+        window.speechSynthesis.speak(utterance);
+        console.log('[TTS Preview] speak() called successfully');
+      } catch (error) {
+        console.error('[TTS Preview] ❌ Failed:', error);
+        setPreviewing(false);
+        audioRef.current = null;
+      }
+      return;
+    }
+
+    // Server-side TTS providers
+    console.log('[TTS Preview] Using server-side TTS:', ttsProviderId);
     setPreviewing(true);
     try {
       const providerConfig = ttsProvidersConfig[ttsProviderId];
@@ -67,7 +171,7 @@ export function TtsConfigPopover() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: '你好，欢迎来到AI课堂！让我们一起学习吧。',
+          text: '你好，欢迎来到 AI 课堂！让我们一起学习吧。',
           audioId: 'preview',
           ttsProviderId: ttsProviderId,
           ttsVoice: ttsVoice,
@@ -92,8 +196,10 @@ export function TtsConfigPopover() {
         };
         await audio.play();
       }
-    } catch {
+    } catch (error) {
+      console.error('[TTS Preview] Server TTS failed:', error);
       setPreviewing(false);
+      audioRef.current = null;
     }
   }, [ttsProviderId, ttsVoice, ttsProvidersConfig, previewing]);
 

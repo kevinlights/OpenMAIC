@@ -62,6 +62,7 @@ export function useBrowserTTS(options: UseBrowserTTSOptions = {}) {
   const speak = useCallback(
     (text: string, voiceURI?: string) => {
       if (typeof window === 'undefined' || !window.speechSynthesis) {
+        console.error('[BrowserTTS] Web Speech API not supported');
         onError?.('浏览器不支持 Web Speech API');
         return;
       }
@@ -79,17 +80,29 @@ export function useBrowserTTS(options: UseBrowserTTSOptions = {}) {
       if (voiceURI) {
         const voice = availableVoices.find((v) => v.voiceURI === voiceURI);
         if (voice) {
+          console.log('[BrowserTTS] Using voice:', voice.name, voice.lang);
           utterance.voice = voice;
         }
       }
 
+      // Fallback: if no voice selected but we have available voices, use first matching language
+      if (!utterance.voice && availableVoices.length > 0) {
+        const matchingVoice = availableVoices.find((v) => v.lang === lang);
+        if (matchingVoice) {
+          console.log('[BrowserTTS] Using fallback voice:', matchingVoice.name);
+          utterance.voice = matchingVoice;
+        }
+      }
+
       utterance.onstart = () => {
+        console.log('[BrowserTTS] Started speaking');
         setIsSpeaking(true);
         setIsPaused(false);
         onStart?.();
       };
 
       utterance.onend = () => {
+        console.log('[BrowserTTS] Finished speaking');
         setIsSpeaking(false);
         setIsPaused(false);
         utteranceRef.current = null;
@@ -97,21 +110,25 @@ export function useBrowserTTS(options: UseBrowserTTSOptions = {}) {
       };
 
       utterance.onerror = (event) => {
+        console.error('[BrowserTTS] Error:', event.error, event);
         setIsSpeaking(false);
         setIsPaused(false);
         utteranceRef.current = null;
-        onError?.(event.error);
+        onError?.(event.error || 'Unknown TTS error');
       };
 
       utterance.onpause = () => {
+        console.log('[BrowserTTS] Paused');
         setIsPaused(true);
       };
 
       utterance.onresume = () => {
+        console.log('[BrowserTTS] Resumed');
         setIsPaused(false);
       };
 
       utteranceRef.current = utterance;
+      console.log('[BrowserTTS] Speaking text:', text, 'Rate:', rate, 'Volume:', volume);
       window.speechSynthesis.speak(utterance);
     },
     [rate, pitch, volume, lang, availableVoices, onStart, onEnd, onError],

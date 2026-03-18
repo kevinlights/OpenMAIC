@@ -167,7 +167,10 @@ export class ActionEngine {
 
     return new Promise<void>((resolve) => {
       this.audioPlayer!.onEnded(() => resolve());
-      this.audioPlayer!.play(action.audioId || '')
+      // Pass audioId (may be empty) and text for browser TTS fallback
+      // If audioId is empty/undefined, pass undefined to skip IndexedDB lookup
+      const audioId = action.audioId && action.audioId.trim() ? action.audioId : undefined;
+      this.audioPlayer!.play(audioId || '', action.text)
         .then((audioStarted) => {
           if (!audioStarted) resolve();
         })
